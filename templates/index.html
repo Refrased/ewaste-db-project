@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>EcoSalvage DB — E-Waste Dismantling & Component Recovery</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 0; background: #f1f5f9; color: #0f172a; font-size: 14px; }
+        header { background: #1e293b; color: #f8fafc; padding: 14px 24px; display: flex; justify-content: space-between; }
+        .wrap { max-width: 1280px; margin: 20px auto; padding: 0 16px; }
+        .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+        .forms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+        .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 14px; margin-bottom: 16px; }
+        h2 { margin: 0 0 10px 0; font-size: 15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+        .kpi-val { font-size: 20px; font-weight: 700; color: #0f766e; margin-top: 4px; }
+        input, select, button { width: 100%; padding: 7px; margin: 4px 0 8px 0; border: 1px solid #94a3b8; border-radius: 4px; box-sizing: border-box; }
+        button { background: #0f766e; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+        button.danger { background: #b91c1c; width: auto; padding: 4px 8px; margin: 0; }
+        button.sm { width: auto; padding: 4px 8px; margin: 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f8fafc; font-weight: 600; }
+        .msg { padding: 10px; border-radius: 4px; margin-bottom: 14px; background: #ccfbf1; color: #115e59; font-weight: 600; }
+        .msg.error { background: #fee2e2; color: #991b1b; }
+        .inline-form { display: inline-flex; gap: 4px; align-items: center; }
+        .inline-form select { width: auto; margin: 0; padding: 3px; }
+    </style>
+</head>
+<body>
+<header>
+    <strong>EcoSalvage DB — E-Waste Dismantling & Recovery Ledger</strong>
+    <span>Backend: Python Flask | Database: MySQL (3NF)</span>
+</header>
+<div class="wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, text in messages %}
+            <div class="msg {{ cat }}">{{ text }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <div class="kpis">
+        <div class="card"><div>Salvaged Components</div><div class="kpi-val">{{ kpis.part_count }}</div></div>
+        <div class="card"><div>Total Catalog Value</div><div class="kpi-val">INR {{ kpis.total_val }}</div></div>
+        <div class="card"><div>Average Part Value</div><div class="kpi-val">INR {{ kpis.avg_val }}</div></div>
+        <div class="card"><div>Highest Value Component</div><div class="kpi-val">INR {{ kpis.max_val }}</div></div>
+    </div>
+
+    <div class="forms">
+        <div class="card">
+            <h2>1. Register Incoming E-Waste Lot</h2>
+            <form action="/lots/add" method="POST">
+                <select name="center_id" required>
+                    {% for c in centers %}<option value="{{ c.center_id }}">{{ c.center_name }} ({{ c.city }})</option>{% endfor %}
+                </select>
+                <input type="text" name="lot_code" placeholder="Lot Code (e.g., LOT-BLR-009)" required>
+                <input type="number" step="0.01" name="gross_weight_kg" placeholder="Gross Weight (kg)" required>
+                <button type="submit">Add E-Waste Lot</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>2. Log Dismantled Device & Extraction</h2>
+            <form action="/dismantle" method="POST">
+                <select name="lot_id" required>
+                    {% for l in lots %}<option value="{{ l.lot_id }}">{{ l.lot_code }} ({{ l.lot_status }})</option>{% endfor %}
+                </select>
+                <select name="tech_id" required>
+                    {% for t in technicians %}<option value="{{ t.tech_id }}">{{ t.full_name }} - {{ t.specialization }}</option>{% endfor %}
+                </select>
+                <input type="text" name="device_category" placeholder="Device Category (e.g., Server)" required>
+                <input type="text" name="brand" placeholder="Brand (e.g., Dell)" required>
+                <input type="text" name="serial_no" placeholder="Device Serial No (UNIQUE)" required>
+                <select name="condition_grade"><option value="A">Grade A</option><option value="B">Grade B</option><option value="C">Grade C</option><option value="D">Grade D</option></select>
+                <input type="text" name="component_type" placeholder="Component Type (e.g., GPU / Battery)" required>
+                <input type="text" name="spec_label" placeholder="Spec Label (e.g., RTX A4000 16GB)" required>
+                <input type="number" step="0.01" name="estimated_value" placeholder="Estimated Value (INR)" value="0">
+                <label><input type="checkbox" name="is_hazardous" style="width:auto;"> Hazardous Material (Li-Ion / Lead / Mercury)</label>
+                <button type="submit">Record Extraction</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>3. Execute Salvage Sale (Atomic)</h2>
+            <form action="/sales/add" method="POST">
+                <select name="component_id" required>
+                    {% for ac in available_components %}
+                        <option value="{{ ac.component_id }}">#{{ ac.component_id }} {{ ac.component_type }} - {{ ac.spec_label }} (Est: {{ ac.estimated_value }})</option>
+                    {% endfor %}
+                </select>
+                <select name="buyer_id" required>
+                    {% for b in buyers %}<option value="{{ b.buyer_id }}">{{ b.company_name }} ({{ b.city }})</option>{% endfor %}
+                </select>
+                <input type="number" step="0.01" name="sale_price" placeholder="Final Sale Price (INR)" required>
+                <button type="submit">Complete Sale & Lock Stock</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Report 1: Lot Yield & Value-per-Kilogram Efficiency (View: vw_lot_recovery_summary)</h2>
+        <table>
+            <tr><th>Lot Code</th><th>Collection Center</th><th>Weight (kg)</th><th>Devices</th><th>Gross Value</th><th>Yield (INR/kg)</th><th>Status & Actions</th></tr>
+            {% for r in yield_report %}
+            <tr>
+                <td>{{ r.lot_code }}</td><td>{{ r.center_name }}</td><td>{{ r.gross_weight_kg }}</td>
+                <td>{{ r.devices_dismantled }}</td><td>INR {{ r.gross_salvage_value }}</td><td><strong>{{ r.value_per_kg }}</strong></td>
+                <td>
+                    {% for l in lots if l.lot_code == r.lot_code %}
+                    <form class="inline-form" action="/lots/status/{{ l.lot_id }}" method="POST">
+                        <select name="lot_status">
+                            <option value="RECEIVED" {% if l.lot_status=='RECEIVED' %}selected{% endif %}>RECEIVED</option>
+                            <option value="IN_PROGRESS" {% if l.lot_status=='IN_PROGRESS' %}selected{% endif %}>IN_PROGRESS</option>
+                            <option value="COMPLETED" {% if l.lot_status=='COMPLETED' %}selected{% endif %}>COMPLETED</option>
+                        </select>
+                        <button class="sm" type="submit">Save</button>
+                    </form>
+                    <form class="inline-form" action="/lots/delete/{{ l.lot_id }}" method="POST">
+                        <button class="danger" type="submit">Delete</button>
+                    </form>
+                    {% endfor %}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Report 2: Hazardous Material CPCB Compliance Audit</h2>
+        <table>
+            <tr><th>ID</th><th>Type</th><th>Specification</th><th>Source Serial</th><th>Lot</th><th>CPCB License</th><th>Status</th><th>Action</th></tr>
+            {% for h in hazmat_report %}
+            <tr>
+                <td>#{{ h.component_id }}</td><td>{{ h.component_type }}</td><td>{{ h.spec_label }}</td>
+                <td>{{ h.source_serial }}</td><td>{{ h.lot_code }}</td><td>{{ h.cpcb_license_no }}</td><td>{{ h.stock_status }}</td>
+                <td>
+                    {% if h.stock_status != 'HAZMAT_DISPOSED' %}
+                    <form action="/hazmat/dispose/{{ h.component_id }}" method="POST"><button class="sm" type="submit">Certify Disposal</button></form>
+                    {% else %}Certified{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Report 3: Technician Dismantling Productivity & Realized Revenue</h2>
+        <table>
+            <tr><th>Badge</th><th>Technician</th><th>Specialization</th><th>Devices Processed</th><th>Parts Salvaged</th><th>Realized Revenue</th></tr>
+            {% for t in tech_report %}
+            <tr>
+                <td>{{ t.badge_no }}</td><td>{{ t.full_name }}</td><td>{{ t.specialization }}</td>
+                <td>{{ t.devices_processed }}</td><td>{{ t.components_salvaged }}</td><td>INR {{ t.realized_revenue }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Verified Salvage Sales Ledger (4-Table INNER JOIN)</h2>
+        <table>
+            <tr><th>Sale ID</th><th>Buyer</th><th>Component</th><th>Specification</th><th>Origin Lot</th><th>Sale Price</th><th>Date</th></tr>
+            {% for s in sales %}
+            <tr>
+                <td>#{{ s.sale_id }}</td><td>{{ s.buyer }}</td><td>{{ s.component_type }}</td>
+                <td>{{ s.spec_label }}</td><td>{{ s.lot_code }}</td><td>INR {{ s.sale_price }}</td><td>{{ s.sale_date }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>
+</body>
+</html>
