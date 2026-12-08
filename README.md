@@ -1,6 +1,12 @@
 ﻿# EcoSalvage DB - E-Waste Dismantling & Component Recovery System
 
-5th Semester B.Tech CSE DBMS Mini Project built with Python (Flask) and MySQL (3NF).
+5th Semester B.Tech CSE DBMS Mini Project | S-VYASA (Section CSE-5-F)
+Built with Python (Flask) and MySQL (3NF).
+
+## Team Members
+- Ansari Abdullah
+- Aditya K
+- Ayush Kumar
 
 ## Database Objects
 - Tables (7): collection_centers, technicians, ewaste_lots, dismantled_items, recovered_components, refurb_buyers, salvage_sales
